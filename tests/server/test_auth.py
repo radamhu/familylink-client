@@ -2,7 +2,9 @@
 
 from unittest.mock import AsyncMock, patch
 
+import httpx
 import pytest
+from authlib.integrations.base_client import MismatchingStateError, OAuthError
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from fastapi.testclient import TestClient
@@ -97,6 +99,26 @@ def test_callback_accepts_extra_email(client, monkeypatch):
         resp = client.get('/auth/callback', follow_redirects=False)
     assert resp.status_code in (302, 307)
     assert 'fl_session' in resp.headers.get('set-cookie', '')
+
+
+@pytest.mark.parametrize(
+    ('error', 'status'),
+    [
+        (OAuthError(error='invalid_grant'), 400),
+        (MismatchingStateError(), 400),
+        (httpx.ConnectTimeout('timed out'), 502),
+    ],
+)
+def test_callback_failure_offers_retry(client, error, status):
+    """A failed token exchange must render a retry page, not a 500."""
+    with patch(
+        'familylink_server.auth.oauth._oauth.google.authorize_access_token',
+        new=AsyncMock(side_effect=error),
+    ):
+        resp = client.get('/auth/callback', follow_redirects=False)
+    assert resp.status_code == status
+    assert 'href="/auth/login"' in resp.text
+    assert 'fl_session' not in resp.headers.get('set-cookie', '')
 
 
 def test_auth_login_redirects_to_google(client):
