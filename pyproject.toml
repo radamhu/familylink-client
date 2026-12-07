@@ -44,6 +44,8 @@ test = [
     "pytest-httpx>=0.30.0",
     "pytest-asyncio>=0.23.0",
     "freezegun>=1.5.0",
+    "aiosqlite>=0.20",
+    "httpx2>=2.0",
     "mypy>=1.8.0",
 ]
 refresher = ["browser-cookie3>=0.19.1", "fastapi>=0.115", "uvicorn[standard]>=0.32"]

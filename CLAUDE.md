@@ -4,14 +4,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Environment setup
 
-- **Python 3.12** via pyenv (`.python-version` pins the version). Virtualenv lives in `.venv/`.
+- **Python 3.13** via pyenv (`.python-version` pins the version). Virtualenv lives in `.venv/`.
 - **direnv** auto-activates `.venv` and exports `PYTHONPATH=src` plus all `.env` vars on `cd`.
 - **Do not use `uv`**. Use `pip` and `python -m pytest` directly.
 
 ```bash
 python -m venv .venv --prompt familylink-client
 source .venv/bin/activate
-pip install -e ".[dev,test,server]"
+pip install -e ".[dev,test,server,browser]"
+pre-commit install
 direnv allow          # after first-time setup
 ```
 
