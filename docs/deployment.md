@@ -65,6 +65,11 @@ This runs once per deployment before the web server starts.
 
 ### Step 5: Coolify deployment
 
+The eKRÉTA scraper's Docker build context is `src/ekreta-scraper/`.
+Docker Compose already selects this path for the `ekreta-scraper` service.
+If the scraper is configured as a separate Coolify application, update its build context
+to this directory and use the Dockerfile inside it. See [eKRÉTA setup](ekreta.md).
+
 Coolify uses Traefik as its reverse proxy, which terminates TLS and forwards requests to the container over plain HTTP internally. Without special configuration uvicorn would generate `http://` OAuth callback URLs, causing a `redirect_uri_mismatch` error from Google.
 
 The `Dockerfile` `CMD` already includes the required flags:

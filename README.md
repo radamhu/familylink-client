@@ -24,13 +24,14 @@ A non-official Python package to interact with Google Family Link and linux mach
 
 This project ships three independent ways to manage Family Link:
 
-|                               | CLI                                          | Web server                                      | Discord bot                                              |
-| ----------------------------- | -------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------- |
-| **Config storage**      | `config.csv` (declarative, file-based)     | PostgreSQL (`app_configs` table)              | None (reads live from API)                               |
-| **Workflow**            | Run as a cron job; pushes diffs to the API   | Interactive web UI; changes applied immediately | Slash commands in Discord; daily summary posted at night |
-| **Auth**                | Browser cookies or`FAMILYLINK_COOKIES_B64` | Same cookie auth + Google OAuth login           | Same cookie auth; bot token via`DISCORD_BOT_TOKEN`     |
-| **History / audit log** | None                                         | `usage_snapshots`, `audit_log` tables       | None (change notifications posted to a channel)          |
-| **When to use**         | Scripted or headless enforcement             | Always-on dashboard with persistent history     | Quick checks and ad-hoc changes from a family Discord    |
+
+|                         | CLI                                        | Web server                                      | Discord bot                                              |
+| ----------------------- | ------------------------------------------ | ----------------------------------------------- | -------------------------------------------------------- |
+| **Config storage**      | `config.csv` (declarative, file-based)     | PostgreSQL (`app_configs` table)                | None (reads live from API)                               |
+| **Workflow**            | Run as a cron job; pushes diffs to the API | Interactive web UI; changes applied immediately | Slash commands in Discord; daily summary posted at night |
+| **Auth**                | Browser cookies or`FAMILYLINK_COOKIES_B64` | Same cookie auth + Google OAuth login           | Same cookie auth; bot token via`DISCORD_BOT_TOKEN`       |
+| **History / audit log** | None                                       | `usage_snapshots`, `audit_log` tables           | None (change notifications posted to a channel)          |
+| **When to use**         | Scripted or headless enforcement           | Always-on dashboard with persistent history     | Quick checks and ad-hoc changes from a family Discord    |
 
 If you run the server, you do not need `config.csv`. Limit rules are managed through the web UI and stored in the database. The only CLI commands that remain useful in a server deployment are `export-cookies` (to refresh the Google session) and `fetch-config` (to export current API state as a CSV snapshot).
 
@@ -38,8 +39,9 @@ If you run the server, you do not need `config.csv`. Limit rules are managed thr
 
 The Discord bot runs as part of the server process when `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, and `DISCORD_CHANNEL_ID` are all set. It exposes slash commands for the configured guild:
 
-| Command             | Description                                                                  |
-| ------------------- | ---------------------------------------------------------------------------- |
+
+| Command           | Description                                                                  |
+| ----------------- | ---------------------------------------------------------------------------- |
 | `/apps list`      | Paginated list of apps and their current state (blocked / limited / allowed) |
 | `/apps limit`     | Set a daily time limit for an app                                            |
 | `/apps block`     | Block an app for a child                                                     |
@@ -82,16 +84,26 @@ familylink export-cookies --base64 --coolify --restart             # Export, syn
 
 The `familylink` command and the `export-cookies` subcommand support the following flags (`export-cookies`-only flags are noted):
 
-| Flag                   | Description                                                                                                                                                                                          |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--dry-run`          | Print what would be done without making changes                                                                                                                                                      |
-| `--browser`          | `firefox` (default) or `chrome`                                                                                                                                                                  |
-| `--cookie-file`      | Path to a Netscape-format cookies file                                                                                                                                                               |
-| `-v` / `--verbose` | Enable debug logging                                                                                                                                                                                 |
-| `--output` / `-o`  | Output file path (default:`cookies.txt`) — `export-cookies` only                                                                                                                                |
-| `--base64`           | Also print the base64 value for`FAMILYLINK_COOKIES_B64` and update `.env` — `export-cookies` only                                                                                             |
-| `--coolify`          | Push`FAMILYLINK_COOKIES_B64` to the Coolify app after updating `.env`. Requires `--base64`. Reads `COOLIFY_URL`, `COOLIFY_TOKEN`, `COOLIFY_APP_UUID` from env — `export-cookies` only |
-| `--restart`          | Restart the Coolify app after pushing the env var. Requires`--coolify` — `export-cookies` only                                                                                                  |
+
+| Flag               | Description                                                                                                                                                                            |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--dry-run`        | Print what would be done without making changes                                                                                                                                        |
+| `--browser`        | `firefox` (default) or `chrome`                                                                                                                                                        |
+| `--cookie-file`    | Path to a Netscape-format cookies file                                                                                                                                                 |
+| `-v` / `--verbose` | Enable debug logging                                                                                                                                                                   |
+| `--output` / `-o`  | Output file path (default:`cookies.txt`) — `export-cookies` only                                                                                                                      |
+| `--base64`         | Also print the base64 value for`FAMILYLINK_COOKIES_B64` and update `.env` — `export-cookies` only                                                                                     |
+| `--coolify`        | Push`FAMILYLINK_COOKIES_B64` to the Coolify app after updating `.env`. Requires `--base64`. Reads `COOLIFY_URL`, `COOLIFY_TOKEN`, `COOLIFY_APP_UUID` from env — `export-cookies` only |
+| `--restart`        | Restart the Coolify app after pushing the env var. Requires`--coolify` — `export-cookies` only                                                                                        |
+
+## Source layout
+
+- `src/familylink/` — API client and CLI.
+- `src/familylink_server/` — web server, Discord bot, and background services.
+- `src/ekreta-scraper/` — standalone eKRÉTA scraper with its own source, tests, dependencies, and Dockerfile.
+
+Docker Compose builds the `ekreta-scraper` service from `src/ekreta-scraper/`.
+See [scraper development and testing](docs/ekreta.md#development-and-testing) for local commands.
 
 ## Documentation
 

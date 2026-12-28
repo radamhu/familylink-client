@@ -6,7 +6,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends gcc \
 
 WORKDIR /build
 COPY pyproject.toml README.md ./
-COPY src/ src/
+COPY src/familylink/ src/familylink/
+COPY src/familylink_server/ src/familylink_server/
 
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir ".[server]"
@@ -24,7 +25,8 @@ WORKDIR /app
 COPY --from=builder /usr/local/lib/python3.13/site-packages /usr/local/lib/python3.13/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin
 
-COPY src/ src/
+COPY src/familylink/ src/familylink/
+COPY src/familylink_server/ src/familylink_server/
 COPY alembic/ alembic/
 COPY alembic.ini .
 COPY logging_config.json .

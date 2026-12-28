@@ -4,7 +4,7 @@
 
 **Goal:** Move eKRÉTA homework scraping/display out of the standalone `ekreta` repo and into `familylink-client`, so homework shows on the existing per-kid dashboard card and there's one repo/one deploy instead of two.
 
-**Architecture:** A new `homework` router in `familylink_server` exposes two shared-secret-protected internal endpoints (`GET /internal/ekreta/credentials`, `POST /internal/ekreta/homework`) backed by two new Postgres tables. A separate `ekreta-scraper/` package (own Dockerfile, Playwright) keeps running on its own cron schedule exactly as it does today, except it now fetches its kid list from the API instead of `KID{N}_*` env vars, and POSTs results to the API instead of writing JSON files. The dashboard's existing per-child card gains a homework section fed by the new tables.
+**Architecture:** A new `homework` router in `familylink_server` exposes two shared-secret-protected internal endpoints (`GET /internal/ekreta/credentials`, `POST /internal/ekreta/homework`) backed by two new Postgres tables. A separate `src/ekreta-scraper/` package (own Dockerfile, Playwright) keeps running on its own cron schedule exactly as it does today, except it now fetches its kid list from the API instead of `KID{N}_*` env vars, and POSTs results to the API instead of writing JSON files. The dashboard's existing per-child card gains a homework section fed by the new tables.
 
 **Tech Stack:** Python 3.12, FastAPI, SQLAlchemy (async) + asyncpg, Alembic, Jinja2/HTMX, pytest/pytest-asyncio, httpx, Playwright (scraper only).
 
@@ -14,7 +14,7 @@
 
 - Internal endpoints authenticate via a shared-secret header (`X-Api-Key`, checked against `EKRETA_INGEST_TOKEN`) and **fail closed**: an unset or mismatched token always returns `401`, even in the current lax style used by `cookie_refresher_app.py` (`403` only when a key *is* configured) — these endpoints leak credentials/PII on `GET`, so no-token-configured must not mean open.
 - No historical backfill — `homework_entries` starts empty; the ~30 days of JSON under the old `ekreta/data/` are not migrated.
-- The scraper stays a separate runner/package (`ekreta-scraper/`), not folded into the `familylink_server` package — it has a heavy, unrelated dependency (Playwright/Chromium) that the main image should never need.
+- The scraper stays a separate runner/package (`src/ekreta-scraper/`), not folded into the `familylink_server` package — it has a heavy, unrelated dependency (Playwright/Chromium) that the main image should never need.
 - No new public web page — homework only ever renders inside the existing dashboard's per-child expanded card.
 - Retention default is 30 days (`EKRETA_RETENTION_DAYS`), pruned server-side on every ingest call — the scraper does not manage retention itself.
 - The old `ekreta` git repo/directory is deleted once this plan's work is verified — not archived.
@@ -37,7 +37,7 @@
 - Modify `.env.example`, `docker-compose.yml` — new env vars + new `ekreta-scraper` service.
 - Tests: `tests/server/test_db_models.py` (extend), `tests/server/test_db_homework.py` (new), `tests/server/test_config.py` (extend), `tests/server/test_routers_homework.py` (new), `tests/server/test_routers_dashboard.py` (extend).
 
-### `familylink-client/ekreta-scraper/` (new top-level directory, separate runner)
+### `familylink-client/src/ekreta-scraper/` (standalone directory under src/, separate runner)
 
 - `Dockerfile`, `entrypoint.sh` — copied unchanged from `ekreta/scraper/`.
 - `requirements.txt`, `requirements-dev.txt` — add `httpx`.
@@ -955,18 +955,18 @@ git commit -m "feat: show today's homework on the dashboard child card"
 
 ---
 
-## Task 7: `ekreta-scraper/src/config.py` — `Kid` + `fetch_kids`
+## Task 7: `src/ekreta-scraper/src/config.py` — `Kid` + `fetch_kids`
 
 **Files:**
-- Create: `ekreta-scraper/src/config.py`
-- Create: `ekreta-scraper/tests/test_config.py`
+- Create: `src/ekreta-scraper/src/config.py`
+- Create: `src/ekreta-scraper/tests/test_config.py`
 
 **Interfaces:**
 - Produces: `Kid(child_id: str, username: str, password: str, institution_code: str)` (frozen dataclass), `fetch_kids(api_url: str, token: str) -> list[Kid]`, `load_cron_schedule(env: Mapping[str, str]) -> str`.
 
 - [ ] **Step 1: Write the failing tests**
 
-Create `ekreta-scraper/tests/test_config.py`:
+Create `src/ekreta-scraper/tests/test_config.py`:
 
 ```python
 import httpx
@@ -1025,12 +1025,12 @@ def test_load_cron_schedule_override():
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cd ekreta-scraper && python -m pytest tests/test_config.py -v`
+Run: `cd src/ekreta-scraper && python -m pytest tests/test_config.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'config'`
 
 - [ ] **Step 3: Write the implementation**
 
-Create `ekreta-scraper/src/config.py`:
+Create `src/ekreta-scraper/src/config.py`:
 
 ```python
 """Kid config fetched from familylink-server's internal API."""
@@ -1066,23 +1066,23 @@ def load_cron_schedule(env: Mapping[str, str]) -> str:
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cd ekreta-scraper && python -m pytest tests/test_config.py -v`
+Run: `cd src/ekreta-scraper && python -m pytest tests/test_config.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add ekreta-scraper/src/config.py ekreta-scraper/tests/test_config.py
+git add src/ekreta-scraper/src/config.py src/ekreta-scraper/tests/test_config.py
 git commit -m "feat: fetch kid config from familylink-server API in ekreta-scraper"
 ```
 
 ---
 
-## Task 8: `ekreta-scraper/src/api_client.py` — `post_homework`
+## Task 8: `src/ekreta-scraper/src/api_client.py` — `post_homework`
 
 **Files:**
-- Create: `ekreta-scraper/src/api_client.py`
-- Create: `ekreta-scraper/tests/test_api_client.py`
+- Create: `src/ekreta-scraper/src/api_client.py`
+- Create: `src/ekreta-scraper/tests/test_api_client.py`
 
 **Interfaces:**
 - Consumes: nothing project-local (plain `httpx`).
@@ -1090,7 +1090,7 @@ git commit -m "feat: fetch kid config from familylink-server API in ekreta-scrap
 
 - [ ] **Step 1: Write the failing tests**
 
-Create `ekreta-scraper/tests/test_api_client.py`:
+Create `src/ekreta-scraper/tests/test_api_client.py`:
 
 ```python
 from datetime import date
@@ -1140,12 +1140,12 @@ def test_post_homework_raises_on_http_error(monkeypatch):
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cd ekreta-scraper && python -m pytest tests/test_api_client.py -v`
+Run: `cd src/ekreta-scraper && python -m pytest tests/test_api_client.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'api_client'`
 
 - [ ] **Step 3: Write the implementation**
 
-Create `ekreta-scraper/src/api_client.py`:
+Create `src/ekreta-scraper/src/api_client.py`:
 
 ```python
 """Posts scraped homework results back to familylink-server."""
@@ -1170,13 +1170,13 @@ def post_homework(
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cd ekreta-scraper && python -m pytest tests/test_api_client.py -v`
+Run: `cd src/ekreta-scraper && python -m pytest tests/test_api_client.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add ekreta-scraper/src/api_client.py ekreta-scraper/tests/test_api_client.py
+git add src/ekreta-scraper/src/api_client.py src/ekreta-scraper/tests/test_api_client.py
 git commit -m "feat: add post_homework API client for ekreta-scraper"
 ```
 
@@ -1185,8 +1185,8 @@ git commit -m "feat: add post_homework API client for ekreta-scraper"
 ## Task 9: Port `kreta_client.py` unchanged
 
 **Files:**
-- Create: `ekreta-scraper/src/kreta_client.py` (copied from `../ekreta/scraper/src/kreta_client.py`)
-- Create: `ekreta-scraper/tests/test_kreta_client.py` (copied from `../ekreta/scraper/tests/test_kreta_client.py`)
+- Create: `src/ekreta-scraper/src/kreta_client.py` (copied from `../ekreta/scraper/src/kreta_client.py`)
+- Create: `src/ekreta-scraper/tests/test_kreta_client.py` (copied from `../ekreta/scraper/tests/test_kreta_client.py`)
 
 **Interfaces:**
 - Consumes: `Kid` from Task 7 (`kreta_client.py` only reads `kid.institution_code`, `kid.username`, `kid.password` — all still present on the new `Kid`).
@@ -1195,29 +1195,29 @@ git commit -m "feat: add post_homework API client for ekreta-scraper"
 - [ ] **Step 1: Copy the files verbatim**
 
 ```bash
-cp /Users/ferko/development/ekreta/scraper/src/kreta_client.py ekreta-scraper/src/kreta_client.py
-cp /Users/ferko/development/ekreta/scraper/tests/test_kreta_client.py ekreta-scraper/tests/test_kreta_client.py
+cp /Users/ferko/development/ekreta/scraper/src/kreta_client.py src/ekreta-scraper/src/kreta_client.py
+cp /Users/ferko/development/ekreta/scraper/tests/test_kreta_client.py src/ekreta-scraper/tests/test_kreta_client.py
 ```
 
 - [ ] **Step 2: Run the copied tests as-is**
 
-Run: `cd ekreta-scraper && python -m pytest tests/test_kreta_client.py -v`
+Run: `cd src/ekreta-scraper && python -m pytest tests/test_kreta_client.py -v`
 Expected: PASS — the file imports `from config import Kid` and only uses `institution_code`/`username`/`password`, both of which Task 7's `Kid` still provides, so no edits are needed.
 
 - [ ] **Step 3: Commit**
 
 ```bash
-git add ekreta-scraper/src/kreta_client.py ekreta-scraper/tests/test_kreta_client.py
+git add src/ekreta-scraper/src/kreta_client.py src/ekreta-scraper/tests/test_kreta_client.py
 git commit -m "feat: port kreta_client.py into ekreta-scraper unchanged"
 ```
 
 ---
 
-## Task 10: `ekreta-scraper/src/main.py` — post instead of write
+## Task 10: `src/ekreta-scraper/src/main.py` — post instead of write
 
 **Files:**
-- Create: `ekreta-scraper/src/main.py`
-- Create: `ekreta-scraper/tests/test_main.py`
+- Create: `src/ekreta-scraper/src/main.py`
+- Create: `src/ekreta-scraper/tests/test_main.py`
 
 **Interfaces:**
 - Consumes: `Kid`, `fetch_kids` (Task 7); `post_homework` (Task 8); `fetch_homework` (Task 9).
@@ -1225,7 +1225,7 @@ git commit -m "feat: port kreta_client.py into ekreta-scraper unchanged"
 
 - [ ] **Step 1: Write the failing tests**
 
-Create `ekreta-scraper/tests/test_main.py`:
+Create `src/ekreta-scraper/tests/test_main.py`:
 
 ```python
 from datetime import date
@@ -1311,12 +1311,12 @@ def test_run_all_succeed_returns_zero():
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cd ekreta-scraper && python -m pytest tests/test_main.py -v`
+Run: `cd src/ekreta-scraper && python -m pytest tests/test_main.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'main'`
 
 - [ ] **Step 3: Write the implementation**
 
-Create `ekreta-scraper/src/main.py`:
+Create `src/ekreta-scraper/src/main.py`:
 
 ```python
 import sys
@@ -1388,13 +1388,13 @@ if __name__ == "__main__":
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cd ekreta-scraper && python -m pytest tests/test_main.py -v`
+Run: `cd src/ekreta-scraper && python -m pytest tests/test_main.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add ekreta-scraper/src/main.py ekreta-scraper/tests/test_main.py
+git add src/ekreta-scraper/src/main.py src/ekreta-scraper/tests/test_main.py
 git commit -m "feat: post scraped homework via API instead of writing JSON"
 ```
 
@@ -1403,36 +1403,36 @@ git commit -m "feat: post scraped homework via API instead of writing JSON"
 ## Task 11: `ekreta-scraper` Docker packaging
 
 **Files:**
-- Create: `ekreta-scraper/Dockerfile` (copied from `../ekreta/scraper/Dockerfile`)
-- Create: `ekreta-scraper/entrypoint.sh` (copied from `../ekreta/scraper/entrypoint.sh`)
-- Create: `ekreta-scraper/requirements.txt`
-- Create: `ekreta-scraper/requirements-dev.txt`
-- Create: `ekreta-scraper/pytest.ini` (copied from `../ekreta/scraper/pytest.ini`)
+- Create: `src/ekreta-scraper/Dockerfile` (copied from `../ekreta/scraper/Dockerfile`)
+- Create: `src/ekreta-scraper/entrypoint.sh` (copied from `../ekreta/scraper/entrypoint.sh`)
+- Create: `src/ekreta-scraper/requirements.txt`
+- Create: `src/ekreta-scraper/requirements-dev.txt`
+- Create: `src/ekreta-scraper/pytest.ini` (copied from `../ekreta/scraper/pytest.ini`)
 
 **Interfaces:**
-- Produces: a buildable Docker image whose entrypoint runs `ekreta-scraper/src/main.py` on `CRON_SCHEDULE`, forwarding whatever env vars the container was started with (including `FAMILYLINK_API_URL`, `EKRETA_INGEST_TOKEN`) into cron's job environment.
+- Produces: a buildable Docker image whose entrypoint runs `src/ekreta-scraper/src/main.py` on `CRON_SCHEDULE`, forwarding whatever env vars the container was started with (including `FAMILYLINK_API_URL`, `EKRETA_INGEST_TOKEN`) into cron's job environment.
 
 - [ ] **Step 1: Copy the Dockerfile, entrypoint, and pytest.ini verbatim**
 
 ```bash
-cp /Users/ferko/development/ekreta/scraper/Dockerfile ekreta-scraper/Dockerfile
-cp /Users/ferko/development/ekreta/scraper/entrypoint.sh ekreta-scraper/entrypoint.sh
-cp /Users/ferko/development/ekreta/scraper/pytest.ini ekreta-scraper/pytest.ini
-chmod +x ekreta-scraper/entrypoint.sh
+cp /Users/ferko/development/ekreta/scraper/Dockerfile src/ekreta-scraper/Dockerfile
+cp /Users/ferko/development/ekreta/scraper/entrypoint.sh src/ekreta-scraper/entrypoint.sh
+cp /Users/ferko/development/ekreta/scraper/pytest.ini src/ekreta-scraper/pytest.ini
+chmod +x src/ekreta-scraper/entrypoint.sh
 ```
 
 These need no edits: the Dockerfile only copies `requirements.txt` and `src/`, and `entrypoint.sh` generically re-exports *every* env var the container has (not specific names), so it forwards `FAMILYLINK_API_URL`/`EKRETA_INGEST_TOKEN` to cron's job the same way it forwarded `KID{N}_*` before.
 
 - [ ] **Step 2: Write requirements files**
 
-Create `ekreta-scraper/requirements.txt`:
+Create `src/ekreta-scraper/requirements.txt`:
 
 ```
 playwright==1.47.0
 httpx==0.27.2
 ```
 
-Create `ekreta-scraper/requirements-dev.txt`:
+Create `src/ekreta-scraper/requirements-dev.txt`:
 
 ```
 -r requirements.txt
@@ -1441,13 +1441,13 @@ pytest==8.3.3
 
 - [ ] **Step 3: Build the image**
 
-Run: `docker build -t ekreta-scraper-test ekreta-scraper/`
+Run: `docker build -t ekreta-scraper-test src/ekreta-scraper/`
 Expected: build succeeds (no errors); this is the task's test — there's no unit test for a Dockerfile.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add ekreta-scraper/Dockerfile ekreta-scraper/entrypoint.sh ekreta-scraper/pytest.ini ekreta-scraper/requirements.txt ekreta-scraper/requirements-dev.txt
+git add src/ekreta-scraper/Dockerfile src/ekreta-scraper/entrypoint.sh src/ekreta-scraper/pytest.ini src/ekreta-scraper/requirements.txt src/ekreta-scraper/requirements-dev.txt
 git commit -m "feat: add ekreta-scraper Docker packaging"
 ```
 
@@ -1469,7 +1469,7 @@ In `docker-compose.yml`, add a new service (after `cookie-refresher`, before `fi
 
 ```yaml
   ekreta-scraper:
-    build: ./ekreta-scraper
+    build: ./src/ekreta-scraper
     restart: unless-stopped
     environment:
       FAMILYLINK_API_URL: http://web:8000
@@ -1534,7 +1534,7 @@ Expected: PASS (all tests, including every test added in Tasks 1–10)
 
 - [ ] **Step 2: Confirm the ekreta-scraper suite passes**
 
-Run: `cd ekreta-scraper && python -m pytest`
+Run: `cd src/ekreta-scraper && python -m pytest`
 Expected: PASS
 
 - [ ] **Step 3: Delete the old repo**
@@ -1545,4 +1545,4 @@ rm -rf /Users/ferko/development/ekreta
 
 - [ ] **Step 4: Report completion**
 
-No commit — the deleted repo is outside `familylink-client`. Confirm to the user that `/Users/ferko/development/ekreta` is gone and that homework now runs entirely from `familylink-client` + `ekreta-scraper/`.
+No commit — the deleted repo is outside `familylink-client`. Confirm to the user that `/Users/ferko/development/ekreta` is gone and that homework now runs entirely from `familylink-client` + `src/ekreta-scraper/`.

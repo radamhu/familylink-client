@@ -1,4 +1,4 @@
-.PHONY: install test test-unit test-server lint lint-fix format typecheck \
+.PHONY: install test test-unit test-server test-scraper lint lint-fix format typecheck \
         dev migrate pre-commit clean \
         refresh-cookies \
         docker-build docker-up docker-deploy docker-down docker-restart docker-logs docker-clean docker-purge
@@ -19,6 +19,9 @@ test-unit:
 test-server:
 	python -m pytest tests/server/
 
+test-scraper:
+	python -m pytest -c src/ekreta-scraper/pytest.ini src/ekreta-scraper/tests/
+
 lint:
 	ruff check src tests
 
@@ -29,7 +32,7 @@ format:
 	ruff format src tests
 
 typecheck:
-	mypy src
+	mypy src/familylink src/familylink_server
 
 dev:
 	uvicorn familylink_server.main:app --reload

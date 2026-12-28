@@ -84,7 +84,7 @@ On ingest: `upsert_homework_entries(session, child_id, entries)`, then
 commit. Auth/shared-secret behavior (`X-Api-Key`, fail-closed) is
 unchanged.
 
-## Scraper (`ekreta-scraper/src/kreta_client.py`)
+## Scraper (`src/ekreta-scraper/src/kreta_client.py`)
 
 ### Two source scrapes, merged
 

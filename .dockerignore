@@ -10,6 +10,7 @@ __pycache__/
 .vscode/
 .claude/
 tests/
+src/ekreta-scraper/
 *.csv
 index.html
 logo.svg

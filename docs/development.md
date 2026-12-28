@@ -48,9 +48,10 @@ Common development tasks are available via `make`:
 | `make install`     | First-time setup — creates`.venv`, installs all deps and pre-commit hooks       |
 | `make dev`         | Start the uvicorn dev server locally with hot reload (`http://localhost:8000`)   |
 | `make migrate`     | After pulling changes that add Alembic migrations — applies them to your local DB |
-| `make test`        | Run the full test suite before committing                                          |
+| `make test`        | Run the main application's test suite                                              |
 | `make test-unit`   | Fast feedback loop — unit tests only, no DB required                              |
 | `make test-server` | Server/integration tests (requires DB env vars from`.env`)                       |
+| `make test-scraper` | Scraper tests; use its separate environment ([setup](ekreta.md#development-and-testing)) |
 | `make lint`        | Check code style without changing files                                            |
 | `make lint-fix`    | Auto-fix lint issues in place                                                      |
 | `make format`      | Format all source files with ruff                                                  |

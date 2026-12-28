@@ -43,7 +43,7 @@ No new public page. `_get_child_data()` in `dashboard.py` gains a
 `dashboard.html` / `partials/child_expanded.html` next to the existing
 apps/devices/Linux sections.
 
-### Scraper stays a separate runner: `ekreta-scraper/`
+### Scraper stays a separate runner: `src/ekreta-scraper/`
 
 New top-level directory in `familylink-client`, same shape as today's
 `ekreta/scraper/` (own Dockerfile with Playwright/Chromium, own
@@ -90,7 +90,7 @@ credentials itself; it fetches them from the API each run.
   under `tests/server/`, following existing router test conventions.
 - `alembic upgrade head` exercised against a test DB.
 - Scraper's existing tests (`test_kreta_client.py`, `test_config.py`,
-  `test_main.py`) move into `ekreta-scraper/`; `storage.py`'s JSON-write
+  `test_main.py`) move into `src/ekreta-scraper/`; `storage.py`'s JSON-write
   path is replaced by an HTTP-post path and tested against a mocked
   HTTP client instead of `tmp_path` JSON files.
 - Dashboard integration test: seed `homework_entries`, hit `/`, assert

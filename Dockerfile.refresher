@@ -3,7 +3,8 @@ FROM python:3.13-slim
 
 WORKDIR /app
 COPY pyproject.toml README.md ./
-COPY src/ src/
+COPY src/familylink/ src/familylink/
+COPY src/familylink_server/ src/familylink_server/
 
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir ".[refresher]"

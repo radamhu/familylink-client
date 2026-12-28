@@ -35,7 +35,7 @@
 - Modify: `.env.example` — drop `EKRETA_RETENTION_DAYS`.
 - Tests: `tests/server/test_db_models.py`, `tests/server/test_db_homework.py`, `tests/server/test_config.py`, `tests/server/test_routers_homework.py`, `tests/server/test_routers_dashboard.py` (all modified in place).
 
-### `familylink-client/ekreta-scraper/`
+### `familylink-client/src/ekreta-scraper/`
 
 - Modify: `src/kreta_client.py` — split into `_login`/`_scrape_orarend`/`_scrape_haza_feladatok`/`_parse_hun_date`/`_merge_homework_entries`/`_filter_upcoming`, with `fetch_homework` as the orchestrator.
 - Modify: `src/api_client.py` — `post_homework` drops the `day` parameter.
@@ -1097,8 +1097,8 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 ## Task 7: `kreta_client.py` — two-source scrape, merge, filter
 
 **Files:**
-- Modify: `ekreta-scraper/src/kreta_client.py` (full rewrite)
-- Test: `ekreta-scraper/tests/test_kreta_client.py` (full rewrite)
+- Modify: `src/ekreta-scraper/src/kreta_client.py` (full rewrite)
+- Test: `src/ekreta-scraper/tests/test_kreta_client.py` (full rewrite)
 
 **Interfaces:**
 - Consumes: `Kid` from `config.py` (unchanged).
@@ -1106,7 +1106,7 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Write the failing tests**
 
-Replace `ekreta-scraper/tests/test_kreta_client.py` entirely with:
+Replace `src/ekreta-scraper/tests/test_kreta_client.py` entirely with:
 
 ```python
 from datetime import date
@@ -1318,12 +1318,12 @@ class _FixedDate(date):
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cd ekreta-scraper && python -m pytest tests/test_kreta_client.py -v`
+Run: `cd src/ekreta-scraper && python -m pytest tests/test_kreta_client.py -v`
 Expected: FAIL — `parse_homework_entry`'s current implementation doesn't parse dates (returns the deadline unchanged, so the Hungarian-format assertions fail), `_parse_hun_date`/`_merge_homework_entries`/`_filter_upcoming`/`_login`/`_scrape_orarend`/`_scrape_haza_feladatok` don't exist yet (`AttributeError`).
 
 - [ ] **Step 3: Rewrite the implementation**
 
-Replace `ekreta-scraper/src/kreta_client.py` entirely with:
+Replace `src/ekreta-scraper/src/kreta_client.py` entirely with:
 
 ```python
 import sys
@@ -1577,13 +1577,13 @@ def fetch_homework(page, kid: Kid) -> list[dict]:
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cd ekreta-scraper && python -m pytest tests/test_kreta_client.py -v`
+Run: `cd src/ekreta-scraper && python -m pytest tests/test_kreta_client.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add ekreta-scraper/src/kreta_client.py ekreta-scraper/tests/test_kreta_client.py
+git add src/ekreta-scraper/src/kreta_client.py src/ekreta-scraper/tests/test_kreta_client.py
 git commit -m "feat: scrape homework from Órarend + Házi Feladatok, merge and filter
 
 Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
@@ -1594,8 +1594,8 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 ## Task 8: `api_client.post_homework` — drop the `day` parameter
 
 **Files:**
-- Modify: `ekreta-scraper/src/api_client.py`
-- Test: `ekreta-scraper/tests/test_api_client.py`
+- Modify: `src/ekreta-scraper/src/api_client.py`
+- Test: `src/ekreta-scraper/tests/test_api_client.py`
 
 **Interfaces:**
 - Consumes: nothing project-local (plain `httpx`).
@@ -1603,7 +1603,7 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Write the failing tests**
 
-Replace `ekreta-scraper/tests/test_api_client.py` entirely with:
+Replace `src/ekreta-scraper/tests/test_api_client.py` entirely with:
 
 ```python
 """Tests for the api_client module."""
@@ -1651,12 +1651,12 @@ def test_post_homework_raises_on_http_error(monkeypatch):
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cd ekreta-scraper && python -m pytest tests/test_api_client.py -v`
+Run: `cd src/ekreta-scraper && python -m pytest tests/test_api_client.py -v`
 Expected: FAIL — `TypeError: post_homework() missing 1 required positional argument` (old signature still takes `day`).
 
 - [ ] **Step 3: Update the implementation**
 
-Replace `ekreta-scraper/src/api_client.py` entirely with:
+Replace `src/ekreta-scraper/src/api_client.py` entirely with:
 
 ```python
 """Posts scraped homework results back to familylink-server."""
@@ -1679,13 +1679,13 @@ def post_homework(
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cd ekreta-scraper && python -m pytest tests/test_api_client.py -v`
+Run: `cd src/ekreta-scraper && python -m pytest tests/test_api_client.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add ekreta-scraper/src/api_client.py ekreta-scraper/tests/test_api_client.py
+git add src/ekreta-scraper/src/api_client.py src/ekreta-scraper/tests/test_api_client.py
 git commit -m "feat: drop day param from post_homework (entries carry deadline)
 
 Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
@@ -1696,8 +1696,8 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 ## Task 9: `main.py` — `run()` no longer threads `today`/`day` to `post_fn`
 
 **Files:**
-- Modify: `ekreta-scraper/src/main.py`
-- Test: `ekreta-scraper/tests/test_main.py`
+- Modify: `src/ekreta-scraper/src/main.py`
+- Test: `src/ekreta-scraper/tests/test_main.py`
 
 **Interfaces:**
 - Consumes: `Kid`, `fetch_kids` (`config.py`, unchanged); `post_homework(api_url, token, child_id, entries)` (Task 8); `fetch_homework(page, kid)` (Task 7).
@@ -1705,7 +1705,7 @@ Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Write the failing tests**
 
-Replace `ekreta-scraper/tests/test_main.py` entirely with:
+Replace `src/ekreta-scraper/tests/test_main.py` entirely with:
 
 ```python
 """Tests for the main module's run() and main() functions."""
@@ -1814,12 +1814,12 @@ def test_run_all_succeed_returns_zero():
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cd ekreta-scraper && python -m pytest tests/test_main.py -v`
+Run: `cd src/ekreta-scraper && python -m pytest tests/test_main.py -v`
 Expected: FAIL — `TypeError` from the old `run()`/`post_fn` signature still expecting a `today`/`day` argument.
 
 - [ ] **Step 3: Update the implementation**
 
-Replace `ekreta-scraper/src/main.py` entirely with:
+Replace `src/ekreta-scraper/src/main.py` entirely with:
 
 ```python
 """Wire together config, api_client, and kreta_client to scrape and post homework."""
@@ -1901,18 +1901,18 @@ if __name__ == '__main__':
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cd ekreta-scraper && python -m pytest tests/test_main.py -v`
+Run: `cd src/ekreta-scraper && python -m pytest tests/test_main.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Confirm full suites still pass**
 
-Run: `python -m pytest` (from repo root) and `cd ekreta-scraper && python -m pytest`
+Run: `python -m pytest` (from repo root) and `cd src/ekreta-scraper && python -m pytest`
 Expected: PASS on both
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add ekreta-scraper/src/main.py ekreta-scraper/tests/test_main.py
+git add src/ekreta-scraper/src/main.py src/ekreta-scraper/tests/test_main.py
 git commit -m "feat: drop day threading from run()/post_fn now entries carry deadline
 
 Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"

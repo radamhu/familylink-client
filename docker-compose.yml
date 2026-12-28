@@ -42,7 +42,7 @@ services:
           memory: 48M
 
   ekreta-scraper:
-    build: ./ekreta-scraper
+    build: ./src/ekreta-scraper
     restart: unless-stopped
     environment:
       FAMILYLINK_API_URL: http://web:8000
